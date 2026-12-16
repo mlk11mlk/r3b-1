@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ظلال الهاوية 3D — نسخة محسّنة</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
+    :root {
+      --panel: rgba(12, 15, 22, 0.82);
+      --border: rgba(255, 255, 255, 0.16);
+      --danger: #ef4444;
+      --danger-dark: #991b1b;
+      --text: #f9fafb;
+      --muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #07090e;
+      color: var(--text);
+      font-family: 'Cairo', sans-serif;
+    }
+
+    #sceneContainer {
+      position: fixed;
+      inset: 0;
+    }
+
+    /* Soft vignette (lighter darkness) */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.58) 100%);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .vignette.danger-pulse {
+      box-shadow: inset 0 0 95px rgba(239, 68, 68, 0.5);
+    }
+
+    .crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 9px;
+      height: 9px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.35);
+      z-index: 8;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .crosshair.active {
+      opacity: 1;
+    }
+
+    .menu {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      padding: 0 7%;
+      background:
+        linear-gradient(90deg, rgba(6, 8, 13, 0.92) 0%, rgba(6, 8, 13, 0.68) 52%, rgba(6, 8, 13, 0.22) 100%),
+        radial-gradient(circle at 75% 45%, rgba(220, 38, 38, 0.22), transparent 55%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .menu.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .menu-box {
+      max-width: 550px;
+      width: 100%;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(220, 38, 38, 0.2);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 5vw, 4.3rem);
+      font-weight: 900;
+      line-height: 1.08;
+      margin-bottom: 14px;
+      text-shadow: 0 10px 30px rgba(0, 0, 0, 0.9);
+    }
+
+    h1 span {
+      color: var(--danger);
+    }
+
+    .desc {
+      color: var(--muted);
+      line-height: 1.75;
+      font-size: 1rem;
+      margin-bottom: 24px;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .btn {
+      padding: 14px 22px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(20, 24, 34, 0.88);
+      color: var(--text);
+      font-family: 'Cairo', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover {
+      transform: translateX(-6px);
+      background: rgba(34, 40, 56, 0.96);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--danger-dark), var(--danger));
+      border-color: rgba(248, 113, 113, 0.55);
+      box-shadow: 0 12px 28px rgba(185, 28, 28, 0.38);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .controls-grid strong {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 7px;
+      border-radius: 5px;
+      margin-left: 6px;
+      font-size: 0.78rem;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      padding: 20px 26px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .hud.active {
+      opacity: 1;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    .meter {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .meter:last-child {
+      margin-bottom: 0;
+    }
+
+    .track {
+      width: 148px;
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+
+    .fill-hp { background: linear-gradient(90deg, #991b1b, #ef4444); }
+    .fill-bat { background: linear-gradient(90deg, #ca8a04, #facc15); }
+    .fill-stm { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+    .mission {
+      text-align: left;
+      min-width: 225px;
+    }
+
+    .mission-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .mission-main {
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: #fca5a5;
+      margin-top: 2px;
+    }
+
+    .warning {
+      align-self: center;
+      background: rgba(153, 27, 27, 0.92);
+      border: 1px solid rgba(248, 113, 113, 0.7);
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.25s ease;
+    }
+
+    .warning.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(5, 7, 11, 0.82);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.25s ease;
+    }
+
+    .modal.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      background: #10141e;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 430px;
+      width: 92%;
+      text-align: center;
+    }
+
+    .modal-card h2 {
+      font-size: 2rem;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .modal-card p {
+      color: var(--muted);
+      line-height: 1.65;
+      margin-bottom: 22px;
+    }
+
+    .modal-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="sceneContainer"></div>
+  <div id="vignette" class="vignette"></div>
+  <div id="crosshair" class="crosshair"></div>
+
+  <section id="menu" class="menu">
+    <div class="menu-box">
+      <div class="tag"><span class="dot"></span> عالم 3D • خريطة 160 × 160 • فلاش عالي القوة</div>
+      <h1>ظلال <span>الهاوية</span> 3D</h1>
+      <p class="desc">
+        استكشف منشأة تحت الأرض بإضاءة أوضح وفلاش قوي يكشف تفاصيل الجدران والوحش. اجمع <strong>5 مفاتيح</strong> لتشغيل بوابة النجاة وتجنّب الكيان المفترس.
+      </p>
+
+      <div class="actions">
+        <button id="startBtn" class="btn btn-primary">
+          <span>بدء اللعبة الآن</span>
+          <span>◀</span>
+        </button>
+        <button id="audioBtn" class="btn">
+          <span id="audioLabel">المؤثرات الصوتية: مفعّلة</span>
+          <span>🔊</span>
+        </button>
+      </div>
+
+      <div class="controls-grid">
+        <div><strong>WASD / الأسهم</strong> الحركة</div>
+        <div><strong>الماوس</strong> النظر 360°</div>
+        <div><strong>Shift</strong> الركض</div>
+        <div><strong>F / كليك</strong> تشغيل/إطفاء الفلاش</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="hud" class="hud">
+    <div class="hud-row">
+      <div class="card">
+        <div class="meter">
+          <span>الصحة</span>
+          <div class="track"><div id="hpFill" class="fill fill-hp"></div></div>
+        </div>
+        <div class="meter">
+          <span>البطارية</span>
+          <div class="track"><div id="batFill" class="fill fill-bat"></div></div>
+        </div>
+        <div class="meter">
+          <span>القدرة</span>
+          <div class="track"><div id="stmFill" class="fill fill-stm"></div></div>
+        </div>
+      </div>
+
+      <div class="card mission">
+        <div class="mission-sub">الهدف الحالي</div>
+        <div id="missionText" class="mission-main">المفاتيح: 0 / 5</div>
+        <div id="posText" class="mission-sub" style="margin-top: 4px;">الإحداثيات: 0, 0</div>
+      </div>
+    </div>
+
+    <div id="warning" class="warning">الكيان يقترب منك! أطفئ الفلاش (F)</div>
+
+    <div class="hud-row">
+      <div class="card" style="font-size: 0.82rem; color: var(--muted);">
+        اضغط <strong>ESC</strong> لإيقاف اللعبة أو إظهار المؤشر
+      </div>
+    </div>
+  </div>
+
+  <div id="modal" class="modal">
+    <div class="modal-card">
+      <h2 id="modalTitle">متوقف</h2>
+      <p id="modalDesc">الكيان يراقب خطواتك.</p>
+      <div class="modal-btns">
+        <button id="resumeBtn" class="btn btn-primary">استئناف اللعب</button>
+        <button id="retryBtn" class="btn">إعادة توليد الخريطة</button>
+        <button id="mainMenuBtn" class="btn">القائمة الرئيسية</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+    // =====================================================
+    // 1. إعدادات العالم 3D (160 x 160 أكبر من 150x150)
+    // =====================================================
+    const GRID_SIZE = 160;
+    const CELL_SIZE = 4.0;
+    const WALL_HEIGHT = 4.4;
+    const TOTAL_KEYS = 5;
+
+    const container = document.getElementById('sceneContainer');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090c13);
+    // Reduced fog density so visibility is much clearer
+    scene.fog = new THREE.FogExp2(0x090c13, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(0, 1.75, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.32;
+    container.appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, document.body);
+
+    // =====================================================
+    // 2. إضاءة أوضح + فلاش قوي وواسع
+    // =====================================================
+    const hemiLight = new THREE.HemisphereLight(0x6b7fa8, 0x1d2333, 1.35);
+    scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0x475569, 0.85);
+    scene.add(ambientLight);
+
+    // Strong, wide flashlight beam
+    const flashlight = new THREE.SpotLight(0xfffbeb, 65, 65, Math.PI / 3.6, 0.45, 0.85);
+    flashlight.position.set(0.25, -0.05, 0);
+    flashlight.castShadow = true;
+    flashlight.shadow.mapSize.set(1024, 1024);
+    flashlight.shadow.bias = -0.0004;
+    camera.add(flashlight);
+
+    const flashlightTarget = new THREE.Object3D();
+    flashlightTarget.position.set(0, -0.15, -18);
+    camera.add(flashlightTarget);
+    flashlight.target = flashlightTarget;
+
+    // Soft personal lantern light so surroundings are never pitch black
+    const personalGlow = new THREE.PointLight(0xdbeafe, 4.5, 14, 1.4);
+    personalGlow.position.set(0, 0.4, 0);
+    camera.add(personalGlow);
+
+    scene.add(camera);
+
+    // =====================================================
+    // 3. خامات إجرائية بتفاصيل (Color + Bump + Roughness)
+    // =====================================================
+    function createSurfaceMaps(baseHex, accentHex, repeatX, repeatY) {
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = 256;
+      colorCanvas.height = 256;
+      const cg = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = 256;
+      bumpCanvas.height = 256;
+      const bg = bumpCanvas.getContext('2d');
+
+      cg.fillStyle = baseHex;
+      cg.fillRect(0, 0, 256, 256);
+
+      bg.fillStyle = '#808080';
+      bg.fillRect(0, 0, 256, 256);
+
+      // Tile seams
+      cg.strokeStyle = 'rgba(0,0,0,0.45)';
+      cg.lineWidth = 4;
+      bg.strokeStyle = '#202020';
+      bg.lineWidth = 4;
+
+      for (let i = 0; i <= 256; i += 64) {
+        cg.beginPath(); cg.moveTo(i, 0); cg.lineTo(i, 256); cg.stroke();
+        cg.beginPath(); cg.moveTo(0, i); cg.lineTo(256, i); cg.stroke();
+
+        bg.beginPath(); bg.moveTo(i, 0); bg.lineTo(i, 256); bg.stroke();
+        bg.beginPath(); bg.moveTo(0, i); bg.lineTo(256, i); bg.stroke();
+      }
+
+      // Micro surface grain & relief
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const s = 1 + Math.random() * 3;
+        cg.fillStyle = accentHex;
+        cg.globalAlpha = 0.08 + Math.random() * 0.14;
+        cg.fillRect(x, y, s, s);
+
+        const v = Math.floor(90 + Math.random() * 120);
+        bg.fillStyle = `rgb(${v},${v},${v})`;
+        bg.fillRect(x, y, s, s);
+      }
+      cg.globalAlpha = 1;
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(repeatX, repeatY);
+      map.colorSpace = THREE.SRGBColorSpace;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(repeatX, repeatY);
+
+      return { map, bumpMap };
+    }
+
+    const floorMaps = createSurfaceMaps('#232a3b', '#475569', 40, 40);
+    const wallMaps = createSurfaceMaps('#2e374d', '#64748b', 1, 1);
+
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorMaps.map,
+      bumpMap: floorMaps.bumpMap,
+      bumpScale: 0.08,
+      roughness: 0.72,
+      metalness: 0.15
+    });
+
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallMaps.map,
+      bumpMap: wallMaps.bumpMap,
+      bumpScale: 0.12,
+      roughness: 0.68,
+      metalness: 0.22
+    });
+
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: 0x161b26,
+      roughness: 0.88
+    });
+
+    const propMat = new THREE.MeshStandardMaterial({
+      color: 0x3b455e,
+      roughness: 0.6,
+      metalness: 0.35
+    });
+
+    // =====================================================
+    // 4. نظام الصوت (Web Audio API)
+    // =====================================================
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.lastStep = 0;
+      }
+      ensure() {
+        if (!this.enabled) return null;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        return this.ctx;
+      }
+      play(freq, dur, type = 'sine', vol = 0.08) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      }
+      footstep(running) {
+        const now = performance.now();
+        const gap = running ? 245 : 410;
+        if (now - this.lastStep > gap) {
+          this.lastStep = now;
+          this.play(running ? 110 : 80, 0.07, 'triangle', 0.06);
+        }
+      }
+      collect() {
+        this.play(560, 0.14, 'sine', 0.12);
+        setTimeout(() => this.play(840, 0.22, 'sine', 0.12), 85);
+      }
+      scare() {
+        this.play(125, 0.45, 'sawtooth', 0.24);
+        this.play(58, 0.55, 'square', 0.18);
+      }
+      ui() {
+        this.play(350, 0.05, 'sine', 0.06);
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =====================================================
+    // 5. الوحش المفصّل ثلاثي الأبعاد + الخريطة 160x160
+    // =====================================================
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    let grid = [];
+    let keyItems = [];
+    let batteryItems = [];
+    let exitMesh = null;
+    let exitActive = false;
+    let exitPos = { x: 0, z: 0 };
+
+    // Detailed 3D Monster rig (torso, head, glowing eyes, arms, red aura)
+    const monsterGroup = new THREE.Group();
+
+    const torsoMesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.62, 1.35, 10, 18),
+      new THREE.MeshStandardMaterial({ color: 0x5c0b0b, roughness: 0.35, metalness: 0.4 })
+    );
+    torsoMesh.position.y = 1.45;
+    torsoMesh.castShadow = true;
+    monsterGroup.add(torsoMesh);
+
+    const headMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x7f1111, roughness: 0.3, metalness: 0.35 })
+    );
+    headMesh.position.set(0, 2.55, 0.1);
+    headMesh.castShadow = true;
+    monsterGroup.add(headMesh);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffeb3b });
+    const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
+    leftEye.position.set(-0.18, 2.6, 0.5);
+    const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
+    rightEye.position.set(0.18, 2.6, 0.5);
+    monsterGroup.add(leftEye, rightEye);
+
+    const armGeo = new THREE.CylinderGeometry(0.12, 0.08, 1.4, 8);
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.45 });
+    const leftArm = new THREE.Mesh(armGeo, armMat);
+    leftArm.position.set(-0.78, 1.55, 0.25);
+    leftArm.rotation.x = -0.35;
+    const rightArm = new THREE.Mesh(armGeo, armMat);
+    rightArm.position.set(0.78, 1.55, 0.25);
+    rightArm.rotation.x = -0.35;
+    monsterGroup.add(leftArm, rightArm);
+
+    const monsterLight = new THREE.PointLight(0xff2a2a, 14, 18, 1.2);
+    monsterLight.position.set(0, 2.3, 1.0);
+    monsterGroup.add(monsterLight);
+
+    scene.add(monsterGroup);
+
+    const state = {
+      mode: 'menu',
+      hp: 100,
+      battery: 100,
+      stamina: 100,
+      flashlightOn: true,
+      keysFound: 0,
+      hurtTimer: 0,
+      bobTimer: 0,
+      monsterAlert: false
+    };
+
+    function clearWorldGroup() {
+      while (worldGroup.children.length > 0) {
+        worldGroup.remove(worldGroup.children[0]);
+      }
+      keyItems = [];
+      batteryItems = [];
+      exitMesh = null;
+    }
+
+    function buildWorld160() {
+      clearWorldGroup();
+      exitActive = false;
+
+      // 1 = wall, 0 = floor
+      grid = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(1));
+
+      const rooms = [];
+      for (let i = 0; i < 62; i++) {
+        const w = 6 + Math.floor(Math.random() * 7);
+        const d = 6 + Math.floor(Math.random() * 7);
+        const x0 = 4 + Math.floor(Math.random() * (GRID_SIZE - w - 8));
+        const z0 = 4 + Math.floor(Math.random() * (GRID_SIZE - d - 8));
+
+        for (let z = z0; z < z0 + d; z++) {
+          for (let x = x0; x < x0 + w; x++) {
+            grid[z][x] = 0;
+          }
+        }
+
+        const cx = Math.floor(x0 + w / 2);
+        const cz = Math.floor(z0 + d / 2);
+        rooms.push({ x: cx, z: cz });
+
+        if (rooms.length > 1) {
+          const prev = rooms[rooms.length - 2];
+          let px = prev.x;
+          let pz = prev.z;
+
+          while (px !== cx) {
+            grid[pz][px] = 0;
+            if (pz + 1 < GRID_SIZE - 1) grid[pz + 1][px] = 0;
+            px += px < cx ? 1 : -1;
+          }
+          while (pz !== cz) {
+            grid[pz][px] = 0;
+            if (px + 1 < GRID_SIZE - 1) grid[pz][px + 1] = 0;
+            pz += pz < cz ? 1 : -1;
+          }
+        }
+      }
+
+      const span = GRID_SIZE * CELL_SIZE;
+
+      const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(span, span), floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.set(span / 2, 0, span / 2);
+      floorMesh.receiveShadow = true;
+      worldGroup.add(floorMesh);
+
+      const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(span, span), ceilingMat);
+      ceilMesh.rotation.x = Math.PI / 2;
+      ceilMesh.position.set(span / 2, WALL_HEIGHT, span / 2);
+      worldGroup.add(ceilMesh);
+
+      const wallPositions = [];
+      for (let z = 0; z < GRID_SIZE; z++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          if (grid[z][x] === 1) {
+            wallPositions.push((x + 0.5) * CELL_SIZE, WALL_HEIGHT / 2, (z + 0.5) * CELL_SIZE);
+          }
+        }
+      }
+
+      const wallGeo = new THREE.BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
+      const wallInstanced = new THREE.InstancedMesh(wallGeo, wallMat, wallPositions.length / 3);
+      wallInstanced.castShadow = true;
+      wallInstanced.receiveShadow = true;
+
+      const dummy = new THREE.Object3D();
+      for (let i = 0, idx = 0; i < wallPositions.length; i += 3, idx++) {
+        dummy.position.set(wallPositions[i], wallPositions[i + 1], wallPositions[i + 2]);
+        dummy.updateMatrix();
+        wallInstanced.setMatrixAt(idx, dummy.matrix);
+      }
+      wallInstanced.instanceMatrix.needsUpdate = true;
+      worldGroup.add(wallInstanced);
+
+      // Decorative crates/pillars in rooms for richer 3D detail
+      const crateGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+      for (let i = 1; i < rooms.length - 1; i += 3) {
+        const r = rooms[i];
+        const crate = new THREE.Mesh(crateGeo, propMat);
+        crate.position.set((r.x + 1.2) * CELL_SIZE, 0.6, (r.z - 1.1) * CELL_SIZE);
+        crate.castShadow = true;
+        crate.receiveShadow = true;
+        worldGroup.add(crate);
+      }
+
+      // Start player
+      const startRoom = rooms[0];
+      camera.position.set((startRoom.x + 0.5) * CELL_SIZE, 1.75, (startRoom.z + 0.5) * CELL_SIZE);
+      camera.rotation.set(0, 0, 0);
+
+      // Keys
+      const keyGeo = new THREE.OctahedronGeometry(0.45, 0);
+      const keyMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xeab308,
+        emissiveIntensity: 1.1,
+        roughness: 0.2
+      });
+
+      for (let k = 0; k < TOTAL_KEYS; k++) {
+        const room = rooms[Math.floor(((k + 1) / (TOTAL_KEYS + 1)) * (rooms.length - 1))];
+        const mesh = new THREE.Mesh(keyGeo, keyMat);
+        mesh.position.set((room.x + 0.5) * CELL_SIZE, 1.3, (room.z + 0.5) * CELL_SIZE);
+        worldGroup.add(mesh);
+        keyItems.push({ mesh, collected: false });
+      }
+
+      // Batteries
+      const batGeo = new THREE.BoxGeometry(0.35, 0.55, 0.35);
+      const batMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.9
+      });
+
+      for (let b = 0; b < 18; b++) {
+        const r = rooms[Math.floor(Math.random() * rooms.length)];
+        const mesh = new THREE.Mesh(batGeo, batMat);
+        mesh.position.set((r.x + 0.5) * CELL_SIZE, 0.95, (r.z + 0.5) * CELL_SIZE);
+        worldGroup.add(mesh);
+        batteryItems.push({ mesh, collected: false });
+      }
+
+      // Exit portal
+      const lastRoom = rooms[rooms.length - 1];
+      exitPos.x = (lastRoom.x + 0.5) * CELL_SIZE;
+      exitPos.z = (lastRoom.z + 0.5) * CELL_SIZE;
+      exitMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.25, 0.18, 12, 32),
+        new THREE.MeshStandardMaterial({
+          color: 0xdc2626,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.85
+        })
+      );
+      exitMesh.position.set(exitPos.x, 1.85, exitPos.z);
+      worldGroup.add(exitMesh);
+
+      // Spawn monster reasonably close so you encounter & test it quickly
+      const monsterRoom = rooms[Math.min(rooms.length - 1, Math.floor(rooms.length * 0.35))];
+      monsterGroup.position.set((monsterRoom.x + 0.5) * CELL_SIZE, 0, (monsterRoom.z + 0.5) * CELL_SIZE);
+
+      state.hp = 100;
+      state.battery = 100;
+      state.stamina = 100;
+      state.flashlightOn = true;
+      state.keysFound = 0;
+      state.hurtTimer = 0;
+      flashlight.visible = true;
+    }
+
+    // =====================================================
+    // 6. التحكم والواجهة
+    // =====================================================
+    const keysDown = {};
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (e.code === 'KeyF' && state.mode === 'playing' && state.battery > 1) {
+        state.flashlightOn = !state.flashlightOn;
+        flashlight.visible = state.flashlightOn;
+        sfx.ui();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keysDown[e.code] = false;
+    });
+    window.addEventListener('mousedown', (e) => {
+      if (state.mode === 'playing' && e.button === 2 && state.battery > 1) {
+        state.flashlightOn = !state.flashlightOn;
+        flashlight.visible = state.flashlightOn;
+        sfx.ui();
+      }
+    });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function hitsWall(nx, nz, radius = 0.65) {
+      const checks = [
+        [nx - radius, nz - radius],
+        [nx + radius, nz - radius],
+        [nx - radius, nz + radius],
+        [nx + radius, nz + radius]
+      ];
+      for (const [px, pz] of checks) {
+        const gx = Math.floor(px / CELL_SIZE);
+        const gz = Math.floor(pz / CELL_SIZE);
+        if (gx < 0 || gz < 0 || gx >= GRID_SIZE || gz >= GRID_SIZE) return true;
+        if (grid[gz][gx] === 1) return true;
+      }
+      return false;
+    }
+
+    const menuEl = document.getElementById('menu');
+    const hudEl = document.getElementById('hud');
+    const crosshairEl = document.getElementById('crosshair');
+    const modalEl = document.getElementById('modal');
+    const modalTitleEl = document.getElementById('modalTitle');
+    const modalDescEl = document.getElementById('modalDesc');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const warningEl = document.getElementById('warning');
+    const vignetteEl = document.getElementById('vignette');
+
+    function openModal(title, desc, allowResume) {
+      modalTitleEl.textContent = title;
+      modalDescEl.textContent = desc;
+      resumeBtn.style.display = allowResume ? 'flex' : 'none';
+      modalEl.classList.add('active');
+      crosshairEl.classList.remove('active');
+      if (controls.isLocked) controls.unlock();
+    }
+
+    function closeModal() {
+      modalEl.classList.remove('active');
+    }
+
+    function beginSession() {
+      sfx.ui();
+      buildWorld160();
+      state.mode = 'playing';
+      menuEl.classList.add('hidden');
+      hudEl.classList.add('active');
+      crosshairEl.classList.add('active');
+      closeModal();
+      controls.lock();
+    }
+
+    document.getElementById('startBtn').addEventListener('click', beginSession);
+    document.getElementById('retryBtn').addEventListener('click', beginSession);
+
+    resumeBtn.addEventListener('click', () => {
+      sfx.ui();
+      state.mode = 'playing';
+      closeModal();
+      crosshairEl.classList.add('active');
+      controls.lock();
+    });
+
+    document.getElementById('mainMenuBtn').addEventListener('click', () => {
+      sfx.ui();
+      state.mode = 'menu';
+      closeModal();
+      hudEl.classList.remove('active');
+      crosshairEl.classList.remove('active');
+      menuEl.classList.remove('hidden');
+    });
+
+    document.getElementById('audioBtn').addEventListener('click', () => {
+      sfx.enabled = !sfx.enabled;
+      document.getElementById('audioLabel').textContent = sfx.enabled
+        ? 'المؤثرات الصوتية: مفعّلة'
+        : 'المؤثرات الصوتية: مكتومة';
+      sfx.ui();
+    });
+
+    controls.addEventListener('unlock', () => {
+      if (state.mode === 'playing') {
+        state.mode = 'paused';
+        openModal('اللعبة متوقفة', 'الكيان يتجول في المنشأة. اضغط استئناف للعودة.', true);
+      }
+    });
+
+    // =====================================================
+    // 7. حلقة التحديث والعرض ثلاثية الأبعاد
+    // =====================================================
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    let prevTime = performance.now();
+
+    function updateGame(dt) {
+      if (state.mode !== 'playing') return;
+
+      let moveForward = 0;
+      let moveRight = 0;
+      if (keysDown['KeyW'] || keysDown['ArrowUp']) moveForward += 1;
+      if (keysDown['KeyS'] || keysDown['ArrowDown']) moveForward -= 1;
+      if (keysDown['KeyD'] || keysDown['ArrowRight']) moveRight += 1;
+      if (keysDown['KeyA'] || keysDown['ArrowLeft']) moveRight -= 1;
+
+      const moving = moveForward !== 0 || moveRight !== 0;
+      const sprinting = (keysDown['ShiftLeft'] || keysDown['ShiftRight']) && moving && state.stamina > 5;
+
+      if (moving) {
+        camera.getWorldDirection(forwardVec);
+        forwardVec.y = 0;
+        forwardVec.normalize();
+
+        rightVec.crossVectors(forwardVec, camera.up).normalize();
+
+        const dirX = forwardVec.x * moveForward + rightVec.x * moveRight;
+        const dirZ = forwardVec.z * moveForward + rightVec.z * moveRight;
+        const len = Math.hypot(dirX, dirZ) || 1;
+        const nxDir = dirX / len;
+        const nzDir = dirZ / len;
+
+        const speed = sprinting ? 9.5 : 5.6;
+        const nextX = camera.position.x + nxDir * speed * dt;
+        const nextZ = camera.position.z + nzDir * speed * dt;
+
+        if (!hitsWall(nextX, camera.position.z)) camera.position.x = nextX;
+        if (!hitsWall(camera.position.x, nextZ)) camera.position.z = nextZ;
+
+        state.bobTimer += dt * (sprinting ? 14 : 9);
+        camera.position.y = 1.75 + Math.sin(state.bobTimer) * 0.07;
+        sfx.footstep(sprinting);
+
+        if (sprinting) {
+          state.stamina = Math.max(0, state.stamina - 30 * dt);
+        } else {
+          state.stamina = Math.min(100, state.stamina + 18 * dt);
+        }
+      } else {
+        camera.position.y += (1.75 - camera.position.y) * 8 * dt;
+        state.stamina = Math.min(100, state.stamina + 24 * dt);
+      }
+
+      if (state.flashlightOn) {
+        state.battery = Math.max(0, state.battery - 2.4 * dt);
+        if (state.battery <= 0) {
+          state.flashlightOn = false;
+          flashlight.visible = false;
+        }
+      } else {
+        state.battery = Math.min(100, state.battery + 1.8 * dt);
+      }
+
+      for (const item of keyItems) {
+        if (item.collected) continue;
+        item.mesh.rotation.y += dt * 2.4;
+        item.mesh.position.y = 1.3 + Math.sin(performance.now() * 0.004) * 0.14;
+        if (camera.position.distanceTo(item.mesh.position) < 1.9) {
+          item.collected = true;
+          item.mesh.visible = false;
+          state.keysFound++;
+          sfx.collect();
+          if (state.keysFound >= TOTAL_KEYS) {
+            exitActive = true;
+            exitMesh.material.color.setHex(0x22c55e);
+            exitMesh.material.emissive.setHex(0x16a34a);
+          }
+        }
+      }
+
+      for (const bat of batteryItems) {
+        if (bat.collected) continue;
+        bat.mesh.rotation.y += dt * 1.6;
+        if (camera.position.distanceTo(bat.mesh.position) < 1.7) {
+          bat.collected = true;
+          bat.mesh.visible = false;
+          state.battery = Math.min(100, state.battery + 50);
+          sfx.collect();
+        }
+      }
+
+      if (exitMesh) exitMesh.rotation.z += dt * 1.1;
+      const distExit = Math.hypot(camera.position.x - exitPos.x, camera.position.z - exitPos.z);
+      if (exitActive && distExit < 2.3) {
+        state.mode = 'victory';
+        sfx.collect();
+        openModal('نجوت من الهاوية 3D!', 'جمعت المفاتيح الخمسة وخرجت بنجاح.', false);
+        return;
+      }
+
+      // Monster AI & limb animation
+      const dx = camera.position.x - monsterGroup.position.x;
+      const dz = camera.position.z - monsterGroup.position.z;
+      const distMonster = Math.hypot(dx, dz);
+
+      const senseRange = state.flashlightOn ? 36 : 18;
+      state.monsterAlert = distMonster < senseRange;
+      warningEl.classList.toggle('show', state.monsterAlert && distMonster < 18);
+      vignetteEl.classList.toggle('danger-pulse', distMonster < 12);
+
+      const mSpeed = state.monsterAlert ? (sprinting ? 6.6 : 5.3) : 3.1;
+      const angle = Math.atan2(dx, dz);
+      monsterGroup.rotation.y = angle;
+
+      const swing = Math.sin(performance.now() * 0.01) * 0.55;
+      leftArm.rotation.x = -0.35 + swing;
+      rightArm.rotation.x = -0.35 - swing;
+      torsoMesh.position.y = 1.45 + Math.abs(Math.cos(performance.now() * 0.01)) * 0.12;
+
+      const stepX = Math.sin(angle) * mSpeed * dt;
+      const stepZ = Math.cos(angle) * mSpeed * dt;
+      const oldX = monsterGroup.position.x;
+      const oldZ = monsterGroup.position.z;
+
+      if (!hitsWall(monsterGroup.position.x + stepX, monsterGroup.position.z, 0.7)) {
+        monsterGroup.position.x += stepX;
+      }
+      if (!hitsWall(monsterGroup.position.x, monsterGroup.position.z + stepZ, 0.7)) {
+        monsterGroup.position.z += stepZ;
+      }
+
+      if (Math.hypot(monsterGroup.position.x - oldX, monsterGroup.position.z - oldZ) < 0.005) {
+        const sideAngle = angle + Math.PI / 2;
+        const sx = Math.sin(sideAngle) * mSpeed * dt;
+        const sz = Math.cos(sideAngle) * mSpeed * dt;
+        if (!hitsWall(monsterGroup.position.x + sx, monsterGroup.position.z + sz, 0.7)) {
+          monsterGroup.position.x += sx;
+          monsterGroup.position.z += sz;
+        }
+      }
+
+      if (state.hurtTimer > 0) state.hurtTimer -= dt;
+      if (distMonster < 1.65 && state.hurtTimer <= 0) {
+        state.hp = Math.max(0, state.hp - 34);
+        state.hurtTimer = 1.0;
+        sfx.scare();
+        if (state.hp <= 0) {
+          state.mode = 'gameover';
+          openModal('قضى عليك الكيان', 'أمسك بك الوحش. جرّب الركض أو إطفاء الفلاش عند اقترابه.', false);
+          return;
+        }
+      }
+
+      document.getElementById('hpFill').style.width = `${state.hp}%`;
+      document.getElementById('batFill').style.width = `${state.battery}%`;
+      document.getElementById('stmFill').style.width = `${state.stamina}%`;
+
+      const gx = Math.floor(camera.position.x / CELL_SIZE);
+      const gz = Math.floor(camera.position.z / CELL_SIZE);
+      document.getElementById('posText').textContent = `الإحداثيات: ${gx}, ${gz} / ${GRID_SIZE}`;
+      document.getElementById('missionText').textContent = exitActive
+        ? 'اتجه نحو البوابة المضيئة!'
+        : `المفاتيح: ${state.keysFound} / ${TOTAL_KEYS}`;
+    }
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      updateGame(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    buildWorld160();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
